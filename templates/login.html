@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="人脸真伪鉴别可视化展示系统登录入口">
+    <title>登录 · FaceGuard 人脸真伪鉴别</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Cpath d='M20 16h-4v4M44 16h4v4M48 44v4h-4M20 48h-4v-4' fill='none' stroke='%23d1fae5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='29' r='7' fill='none' stroke='%23d1fae5' stroke-width='3'/%3E%3Cpath d='M22 48c2.5-5 6-7 10-7s7.5 2 10 7' fill='none' stroke='%23d1fae5' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-page" data-page="login">
+    <main class="auth-shell">
+        <section class="auth-brand" aria-label="系统介绍">
+            <div class="auth-brand__inner">
+                <a class="brand brand--light" href="{{ url_for('pages.login_page') }}">
+                    <span class="brand__mark" aria-hidden="true">
+                        <svg viewBox="0 0 32 32" fill="none">
+                            <path d="M8 4H4v4M24 4h4v4M28 24v4h-4M8 28H4v-4"
+                                  stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            <circle cx="16" cy="14.5" r="4.2" stroke="currentColor" stroke-width="1.6"/>
+                            <path d="M10.2 24c1.7-3 3.8-4.5 5.8-4.5s4.1 1.5 5.8 4.5"
+                                  stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <span class="brand__text">
+                        <strong>FaceGuard</strong>
+                        <small>Anti-Spoofing Lab</small>
+                    </span>
+                </a>
+
+                <div class="auth-copy">
+                    <p class="eyebrow eyebrow--light">FACE ANTI-SPOOFING / VISUAL LAB</p>
+                    <h1>让每一次<br><span>真伪判断</span> 都有迹可循</h1>
+                    <p class="auth-copy__desc">
+                        以人脸阀门为入口，将检测过程、置信度与历史记录
+                        汇聚为清晰、可追溯的可视化报告。
+                    </p>
+                </div>
+
+                <div class="auth-visual" aria-hidden="true">
+                    <div class="scan-orbit scan-orbit--one"></div>
+                    <div class="scan-orbit scan-orbit--two"></div>
+                    <div class="scan-frame">
+                        <span class="scan-corner scan-corner--tl"></span>
+                        <span class="scan-corner scan-corner--tr"></span>
+                        <span class="scan-corner scan-corner--bl"></span>
+                        <span class="scan-corner scan-corner--br"></span>
+                        <svg class="scan-face" viewBox="0 0 200 200" fill="none">
+                            <path d="M66 88c0-30 15-47 35-47s34 17 34 47c0 38-16 64-35 64s-34-26-34-64Z"
+                                  stroke="currentColor" stroke-width="1.4"/>
+                            <path d="M82 84c4-3 9-3 13 0M108 84c4-3 9-3 13 0"
+                                  stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                            <path d="M100 88v18c0 3-2 5-5 5" stroke="currentColor"
+                                  stroke-width="1.2" stroke-linecap="round"/>
+                            <path d="M87 124c8 5 18 5 26 0" stroke="currentColor"
+                                  stroke-width="1.4" stroke-linecap="round"/>
+                        </svg>
+                        <span class="scan-line"></span>
+                        <span class="scan-dot scan-dot--one"></span>
+                        <span class="scan-dot scan-dot--two"></span>
+                        <span class="scan-dot scan-dot--three"></span>
+                    </div>
+                    <span class="scan-tag">MTCNN / FACE GATE</span>
+                </div>
+
+                <ul class="auth-features">
+                    <li>
+                        <span class="feature-index">01</span>
+                        <span><strong>人脸阀门校验</strong><small>MTCNN 前置拦截无效图像</small></span>
+                    </li>
+                    <li>
+                        <span class="feature-index">02</span>
+                        <span><strong>阈值可视化</strong><small>自由调节置信度判定边界</small></span>
+                    </li>
+                    <li>
+                        <span class="feature-index">03</span>
+                        <span><strong>报告沉淀</strong><small>检测记录入库并导出 PDF</small></span>
+                    </li>
+                </ul>
+            </div>
+            <p class="auth-brand__foot">FOR RESEARCH &amp; COURSEWORK · 2026</p>
+        </section>
+
+        <section class="auth-panel">
+            <div class="login-card">
+                <div class="mobile-brand">
+                    <span class="brand__mark" aria-hidden="true">
+                        <svg viewBox="0 0 32 32" fill="none">
+                            <path d="M8 4H4v4M24 4h4v4M28 24v4h-4M8 28H4v-4"
+                                  stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            <circle cx="16" cy="14.5" r="4.2" stroke="currentColor" stroke-width="1.6"/>
+                        </svg>
+                    </span>
+                    <span class="brand__text"><strong>FaceGuard</strong><small>Anti-Spoofing Lab</small></span>
+                </div>
+
+                <p class="eyebrow">SECURE ACCESS / 身份验证</p>
+                <h2>欢迎回来</h2>
+                <p class="login-card__sub">登录后进入人脸真伪鉴别工作台。</p>
+
+                <form id="loginForm" class="login-form" novalidate>
+                    <div class="field">
+                        <label for="username">用户名</label>
+                        <div class="input-shell">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none">
+                                <circle cx="12" cy="8" r="3.2" stroke="currentColor" stroke-width="1.6"/>
+                                <path d="M5.5 19c.9-3.2 3.3-5 6.5-5s5.6 1.8 6.5 5"
+                                      stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                            </svg>
+                            <input id="username" name="username" type="text"
+                                   autocomplete="username" maxlength="64"
+                                   placeholder="请输入用户名" autofocus required>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label for="password">密码</label>
+                        <div class="input-shell">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none">
+                                <rect x="5" y="10" width="14" height="10" rx="2"
+                                      stroke="currentColor" stroke-width="1.6"/>
+                                <path d="M8 10V7.5a4 4 0 0 1 8 0V10"
+                                      stroke="currentColor" stroke-width="1.6"/>
+                                <circle cx="12" cy="15" r="1.4" fill="currentColor"/>
+                            </svg>
+                            <input id="password" name="password" type="password"
+                                   autocomplete="current-password" maxlength="128"
+                                   placeholder="请输入密码" required>
+                            <button class="password-toggle" id="passwordToggle" type="button"
+                                    aria-label="显示密码" aria-pressed="false">
+                                <svg class="icon-eye" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z"
+                                          stroke="currentColor" stroke-width="1.5"/>
+                                    <circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.5"/>
+                                </svg>
+                                <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="M4 4l16 16M9.8 7.2A9.4 9.4 0 0 1 12 6.5c6 0 9.5 5.5 9.5 5.5a15 15 0 0 1-3 3.5M6 8.2A14.7 14.7 0 0 0 2.5 12S6 17.5 12 17.5c1.1 0 2.1-.2 3-.5"
+                                          stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="form-error" id="loginError" role="alert" hidden></p>
+
+                    <button class="btn btn--primary btn--block" id="loginSubmit" type="submit">
+                        <span class="btn-label">进入工作台</span>
+                        <span class="btn-spinner" aria-hidden="true" hidden></span>
+                    </button>
+                </form>
+
+                <div class="demo-card">
+                    <span class="demo-card__dot" aria-hidden="true"></span>
+                    <div>
+                        <strong>演示账号</strong>
+                        <p><code>admin</code><span>/</span><code>123</code></p>
+                    </div>
+                    <span class="demo-card__tag">DEMO</span>
+                </div>
+
+                <p class="login-legal">
+                    登录即表示你已阅读并同意本系统仅用于教学与研究目的。
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <div class="toast-stack" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
+    <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+</body>
+</html>

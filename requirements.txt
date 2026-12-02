@@ -1,0 +1,14 @@
+# Web framework / Web 框架
+Flask>=3.0.0,<4.0.0
+
+# Face detection / 人脸检测
+# mtcnn 1.0.x 需要 TensorFlow 运行时，因此显式声明后端。
+mtcnn>=1.0.0,<2.0.0
+numpy>=1.26.0,<2.0.0
+ml-dtypes>=0.4.0,<0.5.0
+tensorflow-cpu>=2.16.0,<2.19.0; platform_system == "Windows"
+tensorflow>=2.16.0,<2.19.0; platform_system != "Windows"
+
+# Image processing and report / 图像处理与 PDF 报告
+Pillow>=10.0.0,<13.0.0
+reportlab>=4.0.0,<5.0.0

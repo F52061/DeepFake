@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="人脸真伪鉴别可视化展示系统工作台">
+    <title>鉴别工作台 · FaceGuard</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Cpath d='M20 16h-4v4M44 16h4v4M48 44v4h-4M20 48h-4v-4' fill='none' stroke='%23d1fae5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='29' r='7' fill='none' stroke='%23d1fae5' stroke-width='3'/%3E%3Cpath d='M22 48c2.5-5 6-7 10-7s7.5 2 10 7' fill='none' stroke='%23d1fae5' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="app-page" data-page="index">
+    <header class="topbar">
+        <div class="topbar__inner">
+            <a class="brand" href="{{ url_for('pages.index_page') }}">
+                <span class="brand__mark" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none">
+                        <path d="M8 4H4v4M24 4h4v4M28 24v4h-4M8 28H4v-4"
+                              stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <circle cx="16" cy="14.5" r="4.2" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M10.2 24c1.7-3 3.8-4.5 5.8-4.5s4.1 1.5 5.8 4.5"
+                              stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                </span>
+                <span class="brand__text">
+                    <strong>FaceGuard</strong>
+                    <small>Anti-Spoofing Lab</small>
+                </span>
+            </a>
+
+            <nav class="main-nav" aria-label="主导航">
+                <a class="main-nav__link is-active" href="{{ url_for('pages.index_page') }}">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M8 12h8M12 8v8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                    鉴别工作台
+                </a>
+                <a class="main-nav__link" href="{{ url_for('pages.history_page') }}">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M5 6.5h14M5 12h14M5 17.5h9"
+                              stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                    检测档案
+                </a>
+            </nav>
+
+            <div class="user-zone">
+                <span class="user-avatar" aria-hidden="true">{{ session.get('username', 'U')[:1]|upper }}</span>
+                <span class="user-name">{{ session.get('username', '用户') }}</span>
+                <button class="icon-button" type="button" data-action="logout" title="退出登录">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M14 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7M17 8l4 4-4 4M21 12H10"
+                              stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span class="sr-only">退出登录</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="page">
+        <section class="page-head">
+            <div class="page-head__copy">
+                <p class="eyebrow">FORENSIC WORKBENCH / 01</p>
+                <h1>人脸真伪鉴别</h1>
+                <p class="page-head__desc">
+                    上传一张人脸图像。系统先通过 MTCNN 校验有效人脸，
+                    再由鉴伪模型输出伪造概率，并依据你设定的阈值给出结论。
+                </p>
+            </div>
+            <div class="signal-card">
+                <span class="signal-card__pulse" aria-hidden="true"></span>
+                <div>
+                    <strong>MTCNN FACE GATE</strong>
+                    <small>上传即校验人脸区域</small>
+                </div>
+            </div>
+        </section>
+
+        <section class="workbench" aria-label="鉴伪工作台">
+            <article class="panel upload-panel">
+                <header class="panel-head">
+                    <span class="step-badge">01</span>
+                    <div>
+                        <h2>样本上传</h2>
+                        <p>选择清晰的正脸图像，以获得更稳定的人脸校验结果。</p>
+                    </div>
+                </header>
+
+                <div class="dropzone" id="dropzone" role="button" tabindex="0"
+                     aria-label="点击或拖拽上传人脸图像">
+                    <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                           aria-label="选择人脸图像文件" hidden>
+
+                    <div class="drop-idle" id="dropIdle">
+                        <span class="upload-glyph" aria-hidden="true">
+                            <svg viewBox="0 0 48 48" fill="none">
+                                <path d="M24 31V13M17.5 19.5 24 13l6.5 6.5"
+                                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M11 29v5a3 3 0 0 0 3 3h20a3 3 0 0 0 3-3v-5"
+                                      stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <h3>拖拽人脸图像到这里</h3>
+                        <p>或点击选择本地文件</p>
+                        <span class="file-hint">JPG / JPEG / PNG · 最大 10 MB</span>
+                    </div>
+
+                    <div class="drop-loading" id="dropLoading" hidden>
+                        <span class="scanner-loader" aria-hidden="true"></span>
+                        <strong>正在进行人脸校验</strong>
+                        <p>MTCNN 正在定位有效人脸区域…</p>
+                    </div>
+
+                    <div class="drop-preview" id="dropPreview" hidden>
+                        <div class="preview-topline">
+                            <span>IMAGE PREVIEW</span>
+                            <button class="text-button text-button--light" id="replaceBtn" type="button">
+                                更换图像
+                            </button>
+                        </div>
+                        <div class="preview-stage">
+                            <img id="previewImage" alt="待检测图像预览">
+                            <span class="preview-scanline" aria-hidden="true"></span>
+                        </div>
+                        <div class="preview-footline">
+                            <span><i class="status-dot"></i>人脸校验通过</span>
+                            <span id="previewFormat">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <dl class="image-meta" id="imageMeta" hidden>
+                    <div>
+                        <dt>原图尺寸</dt>
+                        <dd id="metaSize">—</dd>
+                    </div>
+                    <div>
+                        <dt>图像格式</dt>
+                        <dd id="metaFormat">—</dd>
+                    </div>
+                    <div>
+                        <dt>检测到人脸</dt>
+                        <dd id="metaFaces">—</dd>
+                    </div>
+                </dl>
+
+                <p class="panel-note">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.4"/>
+                        <path d="M10 9v4.2M10 6.4v.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    </svg>
+                    图像仅用于本次检测与历史报告展示，不会同步至外部服务。
+                </p>
+            </article>
+
+            <article class="panel detect-panel">
+                <header class="panel-head">
+                    <span class="step-badge step-badge--accent">02</span>
+                    <div>
+                        <h2>阈值设定与鉴别</h2>
+                        <p>阈值越高，判定为“疑似伪造”的条件越严格。</p>
+                    </div>
+                </header>
+
+                <div class="threshold-card">
+                    <div class="threshold-card__top">
+                        <div>
+                            <label for="threshold">置信度阈值</label>
+                            <p>伪造概率 ≥ 阈值时判定为疑似伪造</p>
+                        </div>
+                        <output class="threshold-output" id="thresholdValue" for="threshold">0.50</output>
+                    </div>
+                    <input class="range-input" id="threshold" type="range"
+                           min="0.10" max="0.99" step="0.01" value="0.50"
+                           aria-label="置信度阈值">
+                    <div class="range-scale" aria-hidden="true">
+                        <span>0.10 · 敏感</span>
+                        <span>0.50 · 均衡</span>
+                        <span>0.99 · 严格</span>
+                    </div>
+                </div>
+
+                <button class="btn btn--primary btn--block btn--lg" id="detectBtn" type="button" disabled>
+                    <span class="btn-label">开始鉴伪</span>
+                    <span class="btn-spinner" aria-hidden="true" hidden></span>
+                </button>
+                <p class="action-hint" id="detectHint">请先上传一张通过人脸校验的图片</p>
+
+                <div class="result-empty" id="resultEmpty">
+                    <div class="result-empty__radar" aria-hidden="true">
+                        <span class="radar-ring radar-ring--one"></span>
+                        <span class="radar-ring radar-ring--two"></span>
+                        <span class="radar-core"></span>
+                        <span class="radar-sweep"></span>
+                    </div>
+                    <h3>等待检测</h3>
+                    <p>完成上传后点击“开始鉴伪”，这里将展示概率、结论与报告入口。</p>
+                </div>
+
+                <div class="result-card" id="resultCard" aria-live="polite" hidden>
+                    <div class="result-card__top">
+                        <div class="prob-ring" id="probRing" style="--prob:0">
+                            <div class="prob-ring__inner">
+                                <strong id="probValue">0%</strong>
+                                <span>伪造概率</span>
+                            </div>
+                        </div>
+                        <div class="verdict-copy">
+                            <span class="verdict-kicker" id="verdictKicker">DETECTION RESULT</span>
+                            <h2 id="verdictLabel">—</h2>
+                            <p id="verdictNote">—</p>
+                        </div>
+                    </div>
+
+                    <dl class="result-meta">
+                        <div>
+                            <dt>记录编号</dt>
+                            <dd id="resultId">—</dd>
+                        </div>
+                        <div>
+                            <dt>判定阈值</dt>
+                            <dd id="resultThreshold">—</dd>
+                        </div>
+                        <div>
+                            <dt>检测时间</dt>
+                            <dd id="resultTime">—</dd>
+                        </div>
+                    </dl>
+
+                    <button class="btn btn--secondary btn--block" id="exportBtn" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M12 4v10M8 11l4 4 4-4M5 19h14"
+                                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        下载 PDF 检测报告
+                    </button>
+                </div>
+            </article>
+        </section>
+
+        <section class="workflow" aria-label="检测流程">
+            <div class="workflow__head">
+                <p class="eyebrow">HOW IT WORKS / 检测链路</p>
+                <span>从像素到结论，三步完成</span>
+            </div>
+            <ol class="flow-steps">
+                <li>
+                    <span class="flow-index">01</span>
+                    <div>
+                        <h3>人脸阀门</h3>
+                        <p>MTCNN 检测人脸区域，拦截无人脸或不可识别图像。</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="flow-index">02</span>
+                    <div>
+                        <h3>概率推理</h3>
+                        <p>模型输出 0–1 的伪造概率，并保留四位小数。</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="flow-index">03</span>
+                    <div>
+                        <h3>结果沉淀</h3>
+                        <p>结论写入本地数据库，可回看记录并导出 A4 报告。</p>
+                    </div>
+                </li>
+            </ol>
+        </section>
+
+        <footer class="page-footer">
+            <span>FaceGuard · 人脸真伪鉴别可视化展示系统</span>
+            <span>检测结果仅供教学与研究参考</span>
+        </footer>
+    </main>
+
+    <div class="toast-stack" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
+    <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+</body>
+</html>

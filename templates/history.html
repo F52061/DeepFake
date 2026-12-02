@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="人脸真伪鉴别历史检测档案">
+    <title>检测档案 · FaceGuard</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Cpath d='M20 16h-4v4M44 16h4v4M48 44v4h-4M20 48h-4v-4' fill='none' stroke='%23d1fae5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='29' r='7' fill='none' stroke='%23d1fae5' stroke-width='3'/%3E%3Cpath d='M22 48c2.5-5 6-7 10-7s7.5 2 10 7' fill='none' stroke='%23d1fae5' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="app-page" data-page="history">
+    <header class="topbar">
+        <div class="topbar__inner">
+            <a class="brand" href="{{ url_for('pages.index_page') }}">
+                <span class="brand__mark" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none">
+                        <path d="M8 4H4v4M24 4h4v4M28 24v4h-4M8 28H4v-4"
+                              stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <circle cx="16" cy="14.5" r="4.2" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M10.2 24c1.7-3 3.8-4.5 5.8-4.5s4.1 1.5 5.8 4.5"
+                              stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                </span>
+                <span class="brand__text">
+                    <strong>FaceGuard</strong>
+                    <small>Anti-Spoofing Lab</small>
+                </span>
+            </a>
+
+            <nav class="main-nav" aria-label="主导航">
+                <a class="main-nav__link" href="{{ url_for('pages.index_page') }}">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M8 12h8M12 8v8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                    鉴别工作台
+                </a>
+                <a class="main-nav__link is-active" href="{{ url_for('pages.history_page') }}">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M5 6.5h14M5 12h14M5 17.5h9"
+                              stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                    检测档案
+                </a>
+            </nav>
+
+            <div class="user-zone">
+                <span class="user-avatar" aria-hidden="true">{{ session.get('username', 'U')[:1]|upper }}</span>
+                <span class="user-name">{{ session.get('username', '用户') }}</span>
+                <button class="icon-button" type="button" data-action="logout" title="退出登录">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M14 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7M17 8l4 4-4 4M21 12H10"
+                              stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span class="sr-only">退出登录</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="page">
+        <section class="page-head">
+            <div class="page-head__copy">
+                <p class="eyebrow">DETECTION ARCHIVE / 02</p>
+                <h1>检测档案</h1>
+                <p class="page-head__desc">
+                    按时间倒序查看你的每一次鉴别结果。点击报告按钮，
+                    可重新生成并下载对应的 A4 PDF 检测报告。
+                </p>
+            </div>
+            <a class="btn btn--primary" href="{{ url_for('pages.index_page') }}">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                新建检测
+            </a>
+        </section>
+
+        <section class="stat-row" aria-label="记录概览">
+            <article class="stat-card">
+                <span class="stat-card__label">累计检测</span>
+                <strong id="statTotal">—</strong>
+                <small>条历史记录</small>
+            </article>
+            <article class="stat-card">
+                <span class="stat-card__label">当前页</span>
+                <strong id="statPage">—</strong>
+                <small id="statPageHint">等待载入</small>
+            </article>
+            <article class="stat-card stat-card--wide">
+                <span class="stat-card__label">数据范围</span>
+                <strong class="stat-card__text">仅本人可见</strong>
+                <small>记录与报告按用户隔离</small>
+            </article>
+        </section>
+
+        <section class="panel history-panel" aria-label="历史检测记录">
+            <header class="panel-head panel-head--split">
+                <div class="panel-head__group">
+                    <span class="step-badge">03</span>
+                    <div>
+                        <h2>检测记录</h2>
+                        <p id="tableCaption">正在读取本地记录…</p>
+                    </div>
+                </div>
+                <span class="page-chip" id="pageChip">PAGE 1</span>
+            </header>
+
+            <div class="history-loading" id="historyLoading" aria-label="正在加载">
+                <div class="skeleton-row">
+                    <span class="skeleton skeleton--thumb"></span>
+                    <span class="skeleton skeleton--text"></span>
+                    <span class="skeleton skeleton--short"></span>
+                </div>
+                <div class="skeleton-row">
+                    <span class="skeleton skeleton--thumb"></span>
+                    <span class="skeleton skeleton--text"></span>
+                    <span class="skeleton skeleton--short"></span>
+                </div>
+                <div class="skeleton-row">
+                    <span class="skeleton skeleton--thumb"></span>
+                    <span class="skeleton skeleton--text"></span>
+                    <span class="skeleton skeleton--short"></span>
+                </div>
+            </div>
+
+            <div class="table-wrap" id="historyTableWrap" hidden>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">图像</th>
+                            <th scope="col">检测结论</th>
+                            <th scope="col">伪造概率</th>
+                            <th scope="col">阈值</th>
+                            <th scope="col">图像信息</th>
+                            <th scope="col">检测时间</th>
+                            <th scope="col" class="cell-right">报告</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody"></tbody>
+                </table>
+            </div>
+
+            <div class="history-empty" id="historyEmpty" hidden>
+                <div class="history-empty__art" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </div>
+                <h3>还没有检测记录</h3>
+                <p>完成第一次人脸鉴伪后，记录会自动出现在这里。</p>
+                <a class="btn btn--secondary" href="{{ url_for('pages.index_page') }}">去完成一次检测</a>
+            </div>
+
+            <footer class="pager" id="pager" hidden>
+                <span class="pager__summary" id="pagerSummary">第 1 / 1 页</span>
+                <div class="pager__actions">
+                    <button class="btn btn--ghost btn--sm" id="prevPage" type="button">
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <path d="M12 4.5 6.5 10l5.5 5.5" stroke="currentColor" stroke-width="1.7"
+                                  stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        上一页
+                    </button>
+                    <button class="btn btn--ghost btn--sm" id="nextPage" type="button">
+                        下一页
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <path d="m8 4.5 5.5 5.5L8 15.5" stroke="currentColor" stroke-width="1.7"
+                                  stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                </div>
+            </footer>
+        </section>
+
+        <footer class="page-footer">
+            <span>FaceGuard · 人脸真伪鉴别可视化展示系统</span>
+            <span>检测结果仅供教学与研究参考</span>
+        </footer>
+    </main>
+
+    <div class="toast-stack" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
+    <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+</body>
+</html>
