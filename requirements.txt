@@ -9,6 +9,5 @@ ml-dtypes>=0.4.0,<0.5.0
 tensorflow-cpu>=2.16.0,<2.19.0; platform_system == "Windows"
 tensorflow>=2.16.0,<2.19.0; platform_system != "Windows"
 
-# Image processing and report / 图像处理与 PDF 报告
+# Image processing / 图像处理
 Pillow>=10.0.0,<13.0.0
-reportlab>=4.0.0,<5.0.0

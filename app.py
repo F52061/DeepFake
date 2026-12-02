@@ -1,6 +1,6 @@
 """Flask entry point for the face anti-spoofing visualization system.
 
-应用入口：页面路由、登录认证、上传校验、鉴伪检测、历史查询与 PDF 导出。
+应用入口：页面路由、登录认证、上传校验、鉴伪检测与历史查询。
 业务逻辑尽量下沉到 modules 目录，保持路由层轻薄、职责单一。
 """
 
@@ -24,7 +24,6 @@ from flask import (
     redirect,
     render_template,
     request,
-    send_file,
     session,
     url_for,
 )
@@ -41,7 +40,6 @@ from modules.face_preprocessor import (
     check_and_process_image,
     get_image_info,
 )
-from modules.pdf_generator import generate_report
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -478,7 +476,7 @@ def detect_image():
 
 
 # ---------------------------------------------------------------------------
-# History and report APIs / 历史与报告接口
+# History API / 历史记录接口
 # ---------------------------------------------------------------------------
 
 
@@ -514,7 +512,6 @@ def history_records():
                 "height": int(row["height"]),
                 "format": row["format"],
                 "time": row["created_at"],
-                "export_url": url_for("api.export_report", record_id=row["id"]),
             }
         )
 
@@ -527,37 +524,6 @@ def history_records():
             "records": records,
         },
         "查询成功",
-    )
-
-
-@api_bp.get("/export/<int:record_id>")
-@api_login_required
-def export_report(record_id: int):
-    """Generate and download the PDF report for one owned record.
-
-    校验记录归属后生成 A4 PDF，并以附件形式下载。
-    """
-    record = db_manager.get_detection_record(record_id, _current_user_id())
-    if record is None:
-        return _error_response("检测记录不存在", 404)
-
-    thumb_path = _resolve_storage_path(record["thumb_path"])
-    image_path = _resolve_storage_path(record["image_path"])
-    record["report_image"] = str(thumb_path if thumb_path.is_file() else image_path)
-    record["is_fake"] = record["result_label"] == "伪造"
-
-    try:
-        report_stream = generate_report(record)
-    except Exception:
-        current_app.logger.exception("PDF generation failed")
-        return _error_response("报告生成失败，请稍后重试", 500)
-
-    return send_file(
-        report_stream,
-        mimetype="application/pdf",
-        as_attachment=True,
-        download_name=f"detection_report_{record_id}.pdf",
-        max_age=0,
     )
 
 

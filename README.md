@@ -4,7 +4,7 @@ Face Anti-Spoofing Visualization System
 
 一个轻量级 Flask Web 应用：上传人脸图像后，先通过 MTCNN 完成人脸阀门校验，
 再调用模拟鉴伪模型输出伪造概率，并按用户设定的阈值生成检测结论。
-检测记录会写入 SQLite，可随时回看并导出 A4 PDF 报告。
+检测记录会写入 SQLite，可随时回看与复核。
 
 > 本项目的鉴伪模型为黑盒模拟实现（随机概率），仅用于课程设计、软件著作权材料
 > 与界面演示，不可用于真实身份核验或安全决策。
@@ -19,7 +19,7 @@ Face Anti-Spoofing Visualization System
 - 阈值检测：0.10–0.99 可调，伪造概率 ≥ 阈值时判定为“疑似伪造”。
 - 数据持久化：SQLite 自动建库建表，记录用户、路径、尺寸、格式、概率、阈值、结论和时间。
 - 历史档案：按检测时间倒序分页展示，仅能查看本人记录。
-- PDF 报告：A4 版式，包含标题、缩略图、检测信息、概率条和红色大字结论。
+- 结果展示：页面呈现伪造概率、判定阈值、结论与检测时间。
 
 ## 2. 技术栈
 
@@ -30,7 +30,6 @@ Face Anti-Spoofing Visualization System
 | 数据库 | SQLite（Python 内置 sqlite3） |
 | 人脸检测 | mtcnn 1.0 + TensorFlow |
 | 图像处理 | Pillow / NumPy |
-| PDF | ReportLab（内置中文 CID 字体） |
 
 ## 3. 目录结构
 
@@ -44,8 +43,7 @@ Face Anti-Spoofing Visualization System
 │   ├── __init__.py
 │   ├── db_manager.py            # 建表与增删改查
 │   ├── face_preprocessor.py     # MTCNN 人脸阀门与缩略图
-│   ├── detector.py              # 模拟鉴伪模型接口
-│   └── pdf_generator.py         # A4 PDF 报告
+│   └── detector.py              # 模拟鉴伪模型接口
 ├── static/
 │   ├── uploads/                 # 原图与缩略图（运行时生成）
 │   ├── css/style.css
@@ -93,7 +91,7 @@ MTCNN 模型在第一次上传时延迟加载，第一次请求可能稍慢。
 | 路径 | 说明 |
 | --- | --- |
 | `/login` | 登录页 |
-| `/index` | 上传、阈值设置、检测与报告下载 |
+| `/index` | 上传、阈值设置与检测 |
 | `/history` | 个人历史检测记录 |
 
 ### API
@@ -111,7 +109,6 @@ MTCNN 模型在第一次上传时延迟加载，第一次请求可能稍慢。
 | POST | `/api/upload` | multipart 上传，form 字段名 `file` |
 | POST | `/api/detect` | body: `{"img_id":"...","threshold":0.6}` |
 | GET | `/api/history?page=1&size=10` | 分页查询本人历史 |
-| GET | `/api/export/<record_id>` | 下载 `detection_report_<id>.pdf` |
 
 上传成功后返回 `img_id`、`thumb_url`、原图宽高、格式及人脸数量。
 检测成功后返回 `record_id`、`label`、`is_fake`、`probability`、
@@ -166,8 +163,8 @@ python app.py
 
 ## 8. 实现说明
 
-- **低耦合**：路由只负责参数校验与响应组装；数据库、人脸检测、模型调用、
-  PDF 生成分别收敛在 `modules/` 下的独立模块。
+- **低耦合**：路由只负责参数校验与响应组装；数据库、人脸检测与模型调用
+  分别收敛在 `modules/` 下的独立模块。
 - **人脸阀门**：调用 `check_and_process_image()`；MTCNN 未检测到人脸时抛出
   `NoFaceDetectedError`，接口层转换为 400 提示。
 - **模拟模型**：`detector.predict()` 使用 `random.uniform(0, 1)` 生成概率，
@@ -175,8 +172,7 @@ python app.py
   路由与数据库结构无需改动。
 - **图像安全**：客户端文件名不参与最终路径；文件使用 UUID 重命名，
   以 Pillow 真实识别格式，限制 10 MB，并对 `img_id` 做正则校验。
-- **PDF 中文**：使用 ReportLab 的 `STSong-Light` CID 字体，无需额外安装中文字体。
-- **报告隔离**：导出前按 `record_id + user_id` 查询，避免越权读取他人记录。
+- **记录隔离**：历史查询始终按当前 Session 的 `user_id` 过滤，只返回本人记录。
 
 ## 9. 常见问题
 
