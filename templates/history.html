@@ -43,18 +43,6 @@
                     检测档案
                 </a>
             </nav>
-
-            <div class="user-zone">
-                <span class="user-avatar" aria-hidden="true">{{ session.get('username', 'U')[:1]|upper }}</span>
-                <span class="user-name">{{ session.get('username', '用户') }}</span>
-                <button class="icon-button" type="button" data-action="logout" title="退出登录">
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M14 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7M17 8l4 4-4 4M21 12H10"
-                              stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    <span class="sr-only">退出登录</span>
-                </button>
-            </div>
         </div>
     </header>
 
@@ -64,8 +52,8 @@
                 <p class="eyebrow">DETECTION ARCHIVE / 02</p>
                 <h1>检测档案</h1>
                 <p class="page-head__desc">
-                    按时间倒序查看你的每一次鉴别结果。点击报告按钮，
-                    可重新生成并下载对应的 A4 PDF 检测报告。
+                    按时间倒序查看本机全部鉴别结果，
+                    检测记录自动沉淀，方便随时回看与复核。
                 </p>
             </div>
             <a class="btn btn--primary" href="{{ url_for('pages.index_page') }}">
@@ -88,9 +76,9 @@
                 <small id="statPageHint">等待载入</small>
             </article>
             <article class="stat-card stat-card--wide">
-                <span class="stat-card__label">数据范围</span>
-                <strong class="stat-card__text">仅本人可见</strong>
-                <small>记录与报告按用户隔离</small>
+                <span class="stat-card__label">存储方式</span>
+                <strong class="stat-card__text">SQLite 本地持久化</strong>
+                <small>记录保存在 database/system.db</small>
             </article>
         </section>
 
@@ -134,7 +122,6 @@
                             <th scope="col">阈值</th>
                             <th scope="col">图像信息</th>
                             <th scope="col">检测时间</th>
-                            <th scope="col" class="cell-right">报告</th>
                         </tr>
                     </thead>
                     <tbody id="historyBody"></tbody>

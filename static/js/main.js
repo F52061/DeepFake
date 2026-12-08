@@ -1,6 +1,6 @@
 /* ==========================================================================
    FaceGuard front-end interactions
-   Vanilla JavaScript: auth, upload gate, detection, history, PDF download.
+   Vanilla JavaScript: upload gate, detection, history.
    ========================================================================== */
 
 (function () {
@@ -10,7 +10,6 @@
     const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
     const state = {
         image: null,
-        record: null,
         threshold: 0.5,
         busy: false,
         historyPage: 1,
@@ -18,8 +17,6 @@
     };
 
     const $ = (selector, scope) => (scope || document).querySelector(selector);
-    const $$ = (selector, scope) =>
-        Array.from((scope || document).querySelectorAll(selector));
 
     /* ------------------------------------------------------------------
        Generic helpers
@@ -56,11 +53,6 @@
             payload = await response.json();
         } catch (parseError) {
             payload = null;
-        }
-
-        if (response.status === 401 && page !== "login") {
-            window.location.replace("/login");
-            throw new ApiError("登录状态已失效", 401, payload);
         }
 
         if (!response.ok || !payload || payload.code !== 200) {
@@ -156,70 +148,6 @@
     }
 
     /* ------------------------------------------------------------------
-       Login page
-       ------------------------------------------------------------------ */
-
-    function initLogin() {
-        const form = $("#loginForm");
-        if (!form) {
-            return;
-        }
-
-        const submit = $("#loginSubmit");
-        const errorBox = $("#loginError");
-        const username = $("#username");
-        const password = $("#password");
-        const toggle = $("#passwordToggle");
-
-        if (toggle) {
-            toggle.addEventListener("click", function () {
-                const isVisible = password.type === "text";
-                password.type = isVisible ? "password" : "text";
-                toggle.classList.toggle("is-visible", !isVisible);
-                toggle.setAttribute("aria-pressed", String(!isVisible));
-                toggle.setAttribute(
-                    "aria-label",
-                    isVisible ? "显示密码" : "隐藏密码"
-                );
-                password.focus();
-            });
-        }
-
-        form.addEventListener("submit", async function (event) {
-            event.preventDefault();
-            errorBox.hidden = true;
-
-            const usernameValue = username.value.trim();
-            const passwordValue = password.value;
-            if (!usernameValue || !passwordValue) {
-                showFormError("请输入用户名和密码");
-                return;
-            }
-
-            setButtonLoading(submit, true, "正在验证…");
-            try {
-                await api("/api/login", {
-                    method: "POST",
-                    body: {
-                        username: usernameValue,
-                        password: passwordValue,
-                    },
-                });
-                window.location.assign("/index");
-            } catch (error) {
-                showFormError(error.message || "登录失败，请稍后重试");
-                setButtonLoading(submit, false);
-                password.select();
-            }
-        });
-
-        function showFormError(message) {
-            errorBox.textContent = message;
-            errorBox.hidden = false;
-        }
-    }
-
-    /* ------------------------------------------------------------------
        Workbench page
        ------------------------------------------------------------------ */
 
@@ -254,7 +182,6 @@
         const resultId = $("#resultId");
         const resultThreshold = $("#resultThreshold");
         const resultTime = $("#resultTime");
-        const exportBtn = $("#exportBtn");
 
         updateThreshold();
 
@@ -326,16 +253,6 @@
 
         detectBtn.addEventListener("click", runDetection);
 
-        exportBtn.addEventListener("click", function () {
-            if (!state.record) {
-                showToast("暂无可导出的检测记录", "warning");
-                return;
-            }
-            window.location.assign(
-                "/api/export/" + encodeURIComponent(state.record.record_id)
-            );
-        });
-
         async function handleFile(file) {
             if (state.busy) {
                 return;
@@ -368,7 +285,6 @@
                     body: formData,
                 });
                 state.image = response.data;
-                state.record = null;
                 clearResult();
                 renderImage(response.data);
                 detectBtn.disabled = false;
@@ -438,7 +354,6 @@
                         threshold: Number(state.threshold.toFixed(2)),
                     },
                 });
-                state.record = response.data;
                 renderResult(response.data);
                 detectHint.textContent =
                     "检测完成 · 结果已写入检测档案";
@@ -530,16 +445,6 @@
             if (state.historyPage < state.historyPages) {
                 loadHistory(state.historyPage + 1);
             }
-        });
-
-        body.addEventListener("click", function (event) {
-            const button = event.target.closest("[data-export-id]");
-            if (!button) {
-                return;
-            }
-            window.location.assign(
-                "/api/export/" + encodeURIComponent(button.dataset.exportId)
-            );
         });
 
         loadHistory(1);
@@ -638,40 +543,16 @@
                 '<td><span class="time-cell">' +
                 escapeHtml(record.time) +
                 "</span></td>" +
-                '<td class="cell-right"><button class="report-link" type="button" data-export-id="' +
-                escapeHtml(record.record_id) +
-                '">' +
-                '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true">' +
-                '<path d="M10 3.5v8.5M6.8 9.2 10 12.4l3.2-3.2M4 16h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
-                "</svg>PDF</button></td>" +
                 "</tr>"
             );
         }
     }
 
     /* ------------------------------------------------------------------
-       Shared actions and bootstrap
+       Bootstrap
        ------------------------------------------------------------------ */
 
-    function initLogout() {
-        $$('[data-action="logout"]').forEach(function (button) {
-            button.addEventListener("click", async function () {
-                button.disabled = true;
-                try {
-                    await api("/api/logout", { method: "POST" });
-                } catch (error) {
-                    // Even when the session has expired, send the user to login.
-                } finally {
-                    window.location.replace("/login");
-                }
-            });
-        });
-    }
-
-    initLogout();
-    if (page === "login") {
-        initLogin();
-    } else if (page === "index") {
+    if (page === "index") {
         initWorkbench();
     } else if (page === "history") {
         initHistory();

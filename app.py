@@ -1,7 +1,7 @@
 """Flask entry point for the face anti-spoofing visualization system.
 
-应用入口：页面路由、登录认证、上传校验、鉴伪检测、历史查询与 PDF 导出。
-业务逻辑尽量下沉到 modules 目录，保持路由层轻薄、职责单一。
+应用入口：页面路由、图像上传、人脸校验、鉴伪检测与历史查询。
+当前版本不包含登录认证与 PDF 导出，业务逻辑下沉到 modules 目录。
 """
 
 from __future__ import annotations
@@ -9,12 +9,9 @@ from __future__ import annotations
 import math
 import os
 import re
-import secrets
 import uuid
-from datetime import timedelta
-from functools import wraps
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from flask import (
     Blueprint,
@@ -24,11 +21,8 @@ from flask import (
     redirect,
     render_template,
     request,
-    send_file,
-    session,
     url_for,
 )
-from werkzeug.security import check_password_hash, generate_password_hash
 
 from modules import db_manager
 from modules.detector import DetectorUnavailableError, predict
@@ -41,7 +35,6 @@ from modules.face_preprocessor import (
     check_and_process_image,
     get_image_info,
 )
-from modules.pdf_generator import generate_report
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -57,24 +50,15 @@ api_bp = Blueprint("api", __name__, url_prefix="/api")
 
 
 def create_app(test_config: dict[str, Any] | None = None) -> Flask:
-    """Application factory with sensible local-development defaults.
+    """Application factory with local-development defaults.
 
     创建 Flask 应用；测试时可通过 test_config 覆盖数据库、上传目录等配置。
     """
     app = Flask(__name__, static_folder="static", template_folder="templates")
     app.config.from_mapping(
-        SECRET_KEY=os.environ.get(
-            "FAS_SECRET_KEY",
-            "fas-dev-secret-change-before-production-2026",
-        ),
         DATABASE_PATH=os.environ.get("FAS_DB_PATH", str(DEFAULT_DATABASE_PATH)),
         UPLOAD_FOLDER=os.environ.get("FAS_UPLOAD_DIR", str(DEFAULT_UPLOAD_DIR)),
         MAX_CONTENT_LENGTH=MAX_UPLOAD_BYTES,
-        PERMANENT_SESSION_LIFETIME=timedelta(days=7),
-        SESSION_COOKIE_NAME="fas_session",
-        SESSION_COOKIE_HTTPONLY=True,
-        SESSION_COOKIE_SAMESITE="Lax",
-        SESSION_COOKIE_SECURE=os.environ.get("FAS_COOKIE_SECURE") == "1",
     )
     if test_config:
         app.config.update(test_config)
@@ -87,12 +71,6 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     db_manager.set_database_path(app.config["DATABASE_PATH"])
     db_manager.init_db()
 
-    # 演示账号：首次启动自动创建，已存在时不会覆盖密码。
-    db_manager.ensure_default_user(
-        "admin",
-        generate_password_hash("123"),
-    )
-
     app.register_blueprint(page_bp)
     app.register_blueprint(api_bp)
 
@@ -100,7 +78,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     def _set_security_headers(response):
         """Add conservative security and cache headers.
 
-        添加基础安全响应头，并禁止缓存登录后的 HTML 页面与 API 数据。
+        添加基础安全响应头，并禁止缓存 HTML 页面与 API 数据。
         """
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
@@ -150,60 +128,6 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     return app
 
 
-# ---------------------------------------------------------------------------
-# Authentication helpers / 认证辅助函数
-# ---------------------------------------------------------------------------
-
-
-def _is_authenticated() -> bool:
-    """Check whether the current session has a valid user id.
-
-    判断当前会话是否包含有效用户标识。
-    """
-    try:
-        return int(session.get("user_id", 0)) > 0
-    except (TypeError, ValueError):
-        return False
-
-
-def _current_user_id() -> int:
-    """Read the authenticated user id from the session.
-
-    从会话中读取当前用户编号。
-    """
-    return int(session.get("user_id", 0))
-
-
-def api_login_required(view: Callable[..., Any]) -> Callable[..., Any]:
-    """Protect JSON APIs and return 401 instead of redirecting.
-
-    API 登录校验：未登录时返回 401 JSON，便于前端统一处理。
-    """
-
-    @wraps(view)
-    def wrapped(*args, **kwargs):
-        if not _is_authenticated():
-            return _error_response("登录状态已失效，请重新登录", 401)
-        return view(*args, **kwargs)
-
-    return wrapped
-
-
-def page_login_required(view: Callable[..., Any]) -> Callable[..., Any]:
-    """Protect HTML pages by redirecting anonymous users to login.
-
-    页面登录校验：未登录时跳转到登录页。
-    """
-
-    @wraps(view)
-    def wrapped(*args, **kwargs):
-        if not _is_authenticated():
-            return redirect(url_for("pages.login_page"))
-        return view(*args, **kwargs)
-
-    return wrapped
-
-
 def _success_response(data: Any, msg: str = "success"):
     """Build the unified success JSON envelope.
 
@@ -241,28 +165,14 @@ def _json_payload() -> dict[str, Any]:
 
 @page_bp.get("/")
 def root():
-    """Send visitors to the workbench or login page.
+    """Send visitors directly to the workbench.
 
-    根路径根据登录状态跳转。
+    根路径直接进入鉴别工作台。
     """
-    if _is_authenticated():
-        return redirect(url_for("pages.index_page"))
-    return redirect(url_for("pages.login_page"))
-
-
-@page_bp.get("/login")
-def login_page():
-    """Render the login screen.
-
-    渲染登录页；已登录用户直接进入工作台。
-    """
-    if _is_authenticated():
-        return redirect(url_for("pages.index_page"))
-    return render_template("login.html")
+    return redirect(url_for("pages.index_page"))
 
 
 @page_bp.get("/index")
-@page_login_required
 def index_page():
     """Render the upload and detection workbench.
 
@@ -272,7 +182,6 @@ def index_page():
 
 
 @page_bp.get("/history")
-@page_login_required
 def history_page():
     """Render the detection history page.
 
@@ -282,58 +191,11 @@ def history_page():
 
 
 # ---------------------------------------------------------------------------
-# Authentication API / 认证接口
-# ---------------------------------------------------------------------------
-
-
-@api_bp.post("/login")
-def login():
-    """Authenticate a user and create a server-side session.
-
-    校验用户名密码并建立 Flask session；同时返回契约中的 token 字段。
-    """
-    payload = _json_payload()
-    username = str(payload.get("username", "")).strip()
-    password = str(payload.get("password", ""))
-
-    if not username or not password:
-        return _error_response("请输入用户名和密码", 400)
-    if len(username) > 64 or len(password) > 128:
-        return _error_response("用户名或密码格式不正确", 400)
-
-    user = db_manager.get_user_by_username(username)
-    if not user or not check_password_hash(user["password_hash"], password):
-        return _error_response("用户名或密码错误", 401)
-
-    session.clear()
-    session.permanent = True
-    session["user_id"] = int(user["id"])
-    session["username"] = user["username"]
-    session["token"] = f"session_{secrets.token_urlsafe(24)}"
-
-    return _success_response(
-        {"token": session["token"], "username": user["username"]},
-        "登录成功",
-    )
-
-
-@api_bp.post("/logout")
-def logout():
-    """Clear the current session.
-
-    退出登录并清空会话。
-    """
-    session.clear()
-    return _success_response(None, "已退出登录")
-
-
-# ---------------------------------------------------------------------------
 # Upload and face gate / 上传与人脸阀门
 # ---------------------------------------------------------------------------
 
 
 @api_bp.post("/upload")
-@api_login_required
 def upload_image():
     """Accept an image, run the MTCNN face gate and save the face crop.
 
@@ -411,7 +273,6 @@ def upload_image():
 
 
 @api_bp.post("/detect")
-@api_login_required
 def detect_image():
     """Run the local model and persist a detection record.
 
@@ -453,7 +314,6 @@ def detect_image():
         return _error_response(str(exc), 503)
 
     record = db_manager.add_detection_record(
-        user_id=_current_user_id(),
         image_path=_storage_path(original_path),
         thumb_path=_storage_path(thumb_path),
         width=info["original_width"],
@@ -485,25 +345,20 @@ def detect_image():
 
 
 # ---------------------------------------------------------------------------
-# History and report APIs / 历史与报告接口
+# History API / 历史记录接口
 # ---------------------------------------------------------------------------
 
 
 @api_bp.get("/history")
-@api_login_required
 def history_records():
-    """Return the current user's records in reverse chronological order.
+    """Return detection records in reverse chronological order.
 
-    分页查询当前用户的历史记录，按检测时间倒序返回。
+    分页查询本机历史记录，按检测时间倒序返回。
     """
     page = _bounded_int(request.args.get("page"), default=1, minimum=1)
     size = _bounded_int(request.args.get("size"), default=10, minimum=1, maximum=50)
 
-    total, rows = db_manager.list_detection_records(
-        user_id=_current_user_id(),
-        page=page,
-        size=size,
-    )
+    total, rows = db_manager.list_detection_records(page=page, size=size)
 
     records = []
     for row in rows:
@@ -521,7 +376,6 @@ def history_records():
                 "height": int(row["height"]),
                 "format": row["format"],
                 "time": row["created_at"],
-                "export_url": url_for("api.export_report", record_id=row["id"]),
             }
         )
 
@@ -534,37 +388,6 @@ def history_records():
             "records": records,
         },
         "查询成功",
-    )
-
-
-@api_bp.get("/export/<int:record_id>")
-@api_login_required
-def export_report(record_id: int):
-    """Generate and download the PDF report for one owned record.
-
-    校验记录归属后生成 A4 PDF，并以附件形式下载。
-    """
-    record = db_manager.get_detection_record(record_id, _current_user_id())
-    if record is None:
-        return _error_response("检测记录不存在", 404)
-
-    thumb_path = _resolve_storage_path(record["thumb_path"])
-    image_path = _resolve_storage_path(record["image_path"])
-    record["report_image"] = str(thumb_path if thumb_path.is_file() else image_path)
-    record["is_fake"] = record["result_label"] == "伪造"
-
-    try:
-        report_stream = generate_report(record)
-    except Exception:
-        current_app.logger.exception("PDF generation failed")
-        return _error_response("报告生成失败，请稍后重试", 500)
-
-    return send_file(
-        report_stream,
-        mimetype="application/pdf",
-        as_attachment=True,
-        download_name=f"detection_report_{record_id}.pdf",
-        max_age=0,
     )
 
 
