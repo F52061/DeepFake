@@ -176,6 +176,25 @@ def add_detection_record(
     return {"record_id": record_id, "created_at": created_at}
 
 
+def get_detection_record(
+    record_id: int,
+    user_id: int,
+) -> Optional[dict[str, Any]]:
+    """Fetch one record owned by the current user.
+
+    查询属于指定用户的单条检测记录，防止越权访问。
+    """
+    with closing(get_connection()) as connection:
+        row = connection.execute(
+            "SELECT r.*, u.username "
+            "FROM detection_records AS r "
+            "JOIN users AS u ON u.id = r.user_id "
+            "WHERE r.id = ? AND r.user_id = ?",
+            (record_id, user_id),
+        ).fetchone()
+    return dict(row) if row else None
+
+
 def list_detection_records(
     user_id: int,
     page: int = 1,

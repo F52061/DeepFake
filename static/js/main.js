@@ -1,6 +1,6 @@
 /* ==========================================================================
    FaceGuard front-end interactions
-   Vanilla JavaScript: auth, upload gate, detection, history.
+   Vanilla JavaScript: auth, upload gate, detection, history, PDF download.
    ========================================================================== */
 
 (function () {
@@ -10,6 +10,7 @@
     const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
     const state = {
         image: null,
+        record: null,
         threshold: 0.5,
         busy: false,
         historyPage: 1,
@@ -253,6 +254,7 @@
         const resultId = $("#resultId");
         const resultThreshold = $("#resultThreshold");
         const resultTime = $("#resultTime");
+        const exportBtn = $("#exportBtn");
 
         updateThreshold();
 
@@ -324,6 +326,16 @@
 
         detectBtn.addEventListener("click", runDetection);
 
+        exportBtn.addEventListener("click", function () {
+            if (!state.record) {
+                showToast("暂无可导出的检测记录", "warning");
+                return;
+            }
+            window.location.assign(
+                "/api/export/" + encodeURIComponent(state.record.record_id)
+            );
+        });
+
         async function handleFile(file) {
             if (state.busy) {
                 return;
@@ -356,6 +368,7 @@
                     body: formData,
                 });
                 state.image = response.data;
+                state.record = null;
                 clearResult();
                 renderImage(response.data);
                 detectBtn.disabled = false;
@@ -425,6 +438,7 @@
                         threshold: Number(state.threshold.toFixed(2)),
                     },
                 });
+                state.record = response.data;
                 renderResult(response.data);
                 detectHint.textContent =
                     "检测完成 · 结果已写入检测档案";
@@ -516,6 +530,16 @@
             if (state.historyPage < state.historyPages) {
                 loadHistory(state.historyPage + 1);
             }
+        });
+
+        body.addEventListener("click", function (event) {
+            const button = event.target.closest("[data-export-id]");
+            if (!button) {
+                return;
+            }
+            window.location.assign(
+                "/api/export/" + encodeURIComponent(button.dataset.exportId)
+            );
         });
 
         loadHistory(1);
@@ -614,6 +638,12 @@
                 '<td><span class="time-cell">' +
                 escapeHtml(record.time) +
                 "</span></td>" +
+                '<td class="cell-right"><button class="report-link" type="button" data-export-id="' +
+                escapeHtml(record.record_id) +
+                '">' +
+                '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true">' +
+                '<path d="M10 3.5v8.5M6.8 9.2 10 12.4l3.2-3.2M4 16h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+                "</svg>PDF</button></td>" +
                 "</tr>"
             );
         }

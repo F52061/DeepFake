@@ -1,6 +1,6 @@
 /* ==========================================================================
    FaceGuard · 人脸真伪鉴别可视化展示系统
-   Global styles: auth, workbench, history
+   Global styles: auth, workbench, history, PDF entry points
    ========================================================================== */
 
 :root {
@@ -1963,6 +1963,10 @@ input:focus-visible,
     border-bottom: 0;
 }
 
+.cell-right {
+    text-align: right;
+}
+
 .thumb-cell {
     display: flex;
     align-items: center;
@@ -2086,6 +2090,33 @@ input:focus-visible,
     font-family: var(--font-mono);
     font-size: 9.5px;
     white-space: nowrap;
+}
+
+.report-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 10px;
+    color: var(--teal);
+    background: #f2fdfb;
+    border: 1px solid #d5f2ec;
+    border-radius: 8px;
+    font-size: 9.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
+}
+
+.report-link:hover {
+    background: #e9fbf7;
+    border-color: #9fe1d6;
+}
+
+.report-link svg {
+    width: 13px;
+    height: 13px;
 }
 
 .history-loading {

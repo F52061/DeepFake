@@ -150,7 +150,7 @@
                         <circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.4"/>
                         <path d="M10 9v4.2M10 6.4v.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
                     </svg>
-                    图像仅用于本次检测与历史档案展示，不会同步至外部服务。
+                    图像仅用于本次检测与历史报告展示，不会同步至外部服务。
                 </p>
             </article>
 
@@ -195,7 +195,7 @@
                         <span class="radar-sweep"></span>
                     </div>
                     <h3>等待检测</h3>
-                    <p>完成上传后点击“开始鉴伪”，这里将展示概率与最终结论。</p>
+                    <p>完成上传后点击“开始鉴伪”，这里将展示概率、结论与报告入口。</p>
                 </div>
 
                 <div class="result-card" id="resultCard" aria-live="polite" hidden>
@@ -227,6 +227,14 @@
                             <dd id="resultTime">—</dd>
                         </div>
                     </dl>
+
+                    <button class="btn btn--secondary btn--block" id="exportBtn" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M12 4v10M8 11l4 4 4-4M5 19h14"
+                                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        下载 PDF 检测报告
+                    </button>
                 </div>
             </article>
         </section>
@@ -255,7 +263,7 @@
                     <span class="flow-index">03</span>
                     <div>
                         <h3>结果沉淀</h3>
-                        <p>结论写入本地数据库，可随时回看历史记录。</p>
+                        <p>结论写入本地数据库，可回看记录并导出 A4 报告。</p>
                     </div>
                 </li>
             </ol>

@@ -20,6 +20,11 @@ MAX_THUMBNAIL_SIDE = 500
 MAX_DETECTION_SIDE = 1200
 THUMBNAIL_QUALITY = 90
 ALLOWED_FORMATS = {"JPEG", "PNG"}
+# 模型输入的人脸图尺寸，与训练数据（FF++ 224x224 人脸图）保持一致。
+FACE_CROP_SIZE = 224
+# 人脸框外扩比例，保留额头、下巴等完整人脸轮廓。
+FACE_CROP_MARGIN = 0.2
+FACE_CROP_QUALITY = 95
 
 _DETECTOR: Any = None
 _DETECTOR_ERROR: Optional[str] = None
@@ -28,43 +33,37 @@ _INFERENCE_LOCK = threading.Lock()
 
 
 class FacePreprocessingError(Exception):
-    """Base exception for image and face validation failures.
-
+    """
     图像处理与人脸校验相关异常的基类。
     """
 
 
 class InvalidImageError(FacePreprocessingError):
-    """Raised when an uploaded file is not a supported image.
-
+    """
     上传文件不是受支持的 JPG/PNG 图像时抛出。
     """
 
 
 class NoFaceDetectedError(FacePreprocessingError):
-    """Raised when MTCNN cannot find any valid face.
-
+    """
     MTCNN 未检测到有效人脸区域时抛出。
     """
 
 
 class FaceDetectorUnavailableError(FacePreprocessingError):
-    """Raised when the MTCNN runtime is missing or cannot start.
-
+    """
     MTCNN 依赖缺失或初始化失败时抛出，接口层可据此返回 503。
     """
 
 
 class FaceDetectionError(FacePreprocessingError):
-    """Raised when the detector runs but fails unexpectedly.
-
+    """
     人脸检测执行过程中出现未知错误时抛出。
     """
 
 
 def _load_detector() -> Any:
-    """Lazily create a process-wide MTCNN detector.
-
+    """
     延迟加载 MTCNN，避免 Web 服务启动时立即占用大量 TensorFlow 资源。
     """
     global _DETECTOR, _DETECTOR_ERROR
@@ -82,7 +81,7 @@ def _load_detector() -> Any:
 
         try:
             from mtcnn import MTCNN
-        except Exception as exc:  # pragma: no cover - depends on runtime
+        except Exception as exc:
             _DETECTOR_ERROR = (
                 "人脸检测组件未就绪，请安装 requirements.txt 中的 mtcnn "
                 "与 TensorFlow 后重启服务"
@@ -91,7 +90,7 @@ def _load_detector() -> Any:
 
         try:
             _DETECTOR = MTCNN()
-        except Exception as exc:  # pragma: no cover - depends on runtime
+        except Exception as exc:
             _DETECTOR_ERROR = f"人脸检测模型初始化失败：{exc}"
             raise FaceDetectorUnavailableError(_DETECTOR_ERROR) from exc
 
@@ -99,8 +98,7 @@ def _load_detector() -> Any:
 
 
 def _open_rgb_image(file_path: Path) -> tuple[Image.Image, str]:
-    """Open an image, correct EXIF orientation and normalize it to RGB.
-
+    """
     打开图片、按 EXIF 方向校正，并统一转换为 RGB。
     """
     if not file_path.is_file():
@@ -113,7 +111,7 @@ def _open_rgb_image(file_path: Path) -> tuple[Image.Image, str]:
             if image_format not in ALLOWED_FORMATS:
                 raise InvalidImageError("仅支持 JPG、JPEG、PNG 格式")
             corrected = ImageOps.exif_transpose(source)
-            image = _flatten_to_rgb(corrected)
+            image = corrected.convert("RGB")
     except InvalidImageError:
         raise
     except UnidentifiedImageError as exc:
@@ -126,22 +124,8 @@ def _open_rgb_image(file_path: Path) -> tuple[Image.Image, str]:
     return image, image_format
 
 
-def _flatten_to_rgb(image: Image.Image) -> Image.Image:
-    """Composite transparent pixels onto white and convert to RGB.
-
-    将透明背景合成为白色，避免 PNG 转 JPEG 后出现黑底。
-    """
-    if "A" in image.getbands():
-        rgba = image.convert("RGBA")
-        background = Image.new("RGB", rgba.size, (255, 255, 255))
-        background.paste(rgba, mask=rgba.getchannel("A"))
-        return background
-    return image.convert("RGB")
-
-
 def get_image_info(file_path: str | Path) -> dict[str, Any]:
-    """Read original dimensions and format without running face detection.
-
+    """
     读取原图尺寸与格式；此函数不会触发 MTCNN 推理。
     """
     image, image_format = _open_rgb_image(Path(file_path))
@@ -155,10 +139,10 @@ def get_image_info(file_path: str | Path) -> dict[str, Any]:
 def check_and_process_image(
     file_path: str | Path,
     thumb_path: str | Path | None = None,
+    face_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Validate a face with MTCNN and generate a bounded thumbnail.
-
-    使用 MTCNN 进行人脸校验；通过后生成最长边不超过 500px 的缩略图，
+    """
+    使用 MTCNN 进行人脸校验；通过后保存 224x224 人脸图和最长边 500px 缩略图，
     并返回原图尺寸、格式、人脸数量等信息。
 
     Raises:
@@ -195,12 +179,32 @@ def check_and_process_image(
     if not valid_faces:
         raise NoFaceDetectedError("未检测到有效人脸区域，请重新上传")
 
+    # 选取面积最大的人脸；检测副本可能被缩小过，需要把坐标换算回原图。
+    face_box = max(
+        valid_faces, key=lambda face: face["box"][2] * face["box"][3]
+    )["box"]
+    scale_x = image.width / detection_image.width
+    scale_y = image.height / detection_image.height
+    face_box = [
+        face_box[0] * scale_x,
+        face_box[1] * scale_y,
+        face_box[2] * scale_x,
+        face_box[3] * scale_y,
+    ]
+
     thumbnail_path = (
         Path(thumb_path)
         if thumb_path is not None
         else source_path.with_name(f"{source_path.stem}_thumb.jpg")
     )
     processed_width, processed_height = _save_thumbnail(image, thumbnail_path)
+
+    crop_path = (
+        Path(face_path)
+        if face_path is not None
+        else source_path.with_name(f"{source_path.stem}_face.jpg")
+    )
+    _save_face_crop(image, face_box, crop_path)
 
     confidences = [
         float(face.get("confidence", 0.0))
@@ -212,11 +216,49 @@ def check_and_process_image(
         "original_height": image.height,
         "format": image_format,
         "thumb_path": str(thumbnail_path),
+        "face_path": str(crop_path),
         "processed_width": processed_width,
         "processed_height": processed_height,
         "face_count": len(valid_faces),
         "face_confidence": round(max(confidences), 4) if confidences else None,
     }
+
+
+def _crop_face(image: Image.Image, face_box: list[float]) -> Image.Image:
+    """
+    以人脸框中心裁出正方形区域，外扩边距后缩放到 224x224。
+    """
+    x, y, width, height = face_box
+    side = max(width, height) * (1 + 2 * FACE_CROP_MARGIN)
+    center_x = x + width / 2
+    center_y = y + height / 2
+
+    left = max(0, int(center_x - side / 2))
+    top = max(0, int(center_y - side / 2))
+    right = min(image.width, int(center_x + side / 2))
+    bottom = min(image.height, int(center_y + side / 2))
+    if right <= left or bottom <= top:
+        raise FaceDetectionError("人脸区域无效，请重新上传")
+
+    face = image.crop((left, top, right, bottom))
+    return face.resize((FACE_CROP_SIZE, FACE_CROP_SIZE), Image.Resampling.BILINEAR)
+
+
+def _save_face_crop(image: Image.Image, face_box: list[float], face_path: Path) -> None:
+    """
+    保存模型输入用的人脸图（224x224 JPEG）。
+    """
+    face_path = Path(face_path)
+    face_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        _crop_face(image, face_box).save(
+            face_path,
+            format="JPEG",
+            quality=FACE_CROP_QUALITY,
+            optimize=True,
+        )
+    except OSError as exc:
+        raise FacePreprocessingError("人脸图像保存失败，请稍后重试") from exc
 
 
 def _save_thumbnail(image: Image.Image, thumb_path: Path) -> tuple[int, int]:

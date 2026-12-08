@@ -1,6 +1,6 @@
 """Flask entry point for the face anti-spoofing visualization system.
 
-应用入口：页面路由、登录认证、上传校验、鉴伪检测与历史查询。
+应用入口：页面路由、登录认证、上传校验、鉴伪检测、历史查询与 PDF 导出。
 业务逻辑尽量下沉到 modules 目录，保持路由层轻薄、职责单一。
 """
 
@@ -24,13 +24,14 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_file,
     session,
     url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from modules import db_manager
-from modules.detector import predict
+from modules.detector import DetectorUnavailableError, predict
 from modules.face_preprocessor import (
     FaceDetectionError,
     FaceDetectorUnavailableError,
@@ -40,6 +41,7 @@ from modules.face_preprocessor import (
     check_and_process_image,
     get_image_info,
 )
+from modules.pdf_generator import generate_report
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -333,9 +335,9 @@ def logout():
 @api_bp.post("/upload")
 @api_login_required
 def upload_image():
-    """Accept an image, run the MTCNN face gate and create a thumbnail.
+    """Accept an image, run the MTCNN face gate and save the face crop.
 
-    保存原图、执行 MTCNN 人脸校验，并生成最长边 500px 的 JPEG 缩略图。
+    保存原图、执行 MTCNN 人脸校验，并生成 224x224 人脸图与最长边 500px 缩略图。
     """
     upload = request.files.get("file")
     if upload is None or not upload.filename:
@@ -350,7 +352,8 @@ def upload_image():
     source_path = upload_dir / f"{img_id}_source"
     original_path = upload_dir / f"{img_id}_original"
     thumb_path = upload_dir / f"thumb_{img_id}.jpg"
-    cleanup_paths = [source_path, original_path, thumb_path]
+    face_path = upload_dir / f"{img_id}_face.jpg"
+    cleanup_paths = [source_path, original_path, thumb_path, face_path]
     saved = False
 
     try:
@@ -365,7 +368,7 @@ def upload_image():
         cleanup_paths.append(original_path)
         source_path.replace(original_path)
 
-        processed = check_and_process_image(original_path, thumb_path)
+        processed = check_and_process_image(original_path, thumb_path, face_path)
         saved = True
     except NoFaceDetectedError as exc:
         return _error_response(str(exc), 400)
@@ -410,9 +413,9 @@ def upload_image():
 @api_bp.post("/detect")
 @api_login_required
 def detect_image():
-    """Run the mock detector and persist a detection record.
+    """Run the local model and persist a detection record.
 
-    调用模拟鉴伪模型，按阈值生成结论，并写入 SQLite。
+    调用本地鉴伪模型，按阈值生成结论，并写入 SQLite。
     """
     payload = _json_payload()
     img_id = str(payload.get("img_id", "")).strip()
@@ -428,20 +431,26 @@ def detect_image():
 
     original_path = _find_original_image(img_id)
     thumb_path = _upload_dir() / f"thumb_{img_id}.jpg"
+    face_path = _upload_dir() / f"{img_id}_face.jpg"
     if original_path is None:
         return _error_response("图片不存在或已失效，请重新上传", 404)
     if not thumb_path.is_file():
         return _error_response("图片预览已失效，请重新上传", 404)
+    if not face_path.is_file():
+        return _error_response("人脸图像已失效，请重新上传", 404)
 
     try:
         info = get_image_info(original_path)
-        result = predict(original_path, threshold)
+        result = predict(face_path, threshold)
     except InvalidImageError as exc:
         return _error_response(str(exc), 400)
     except FileNotFoundError:
         return _error_response("图片不存在或已失效，请重新上传", 404)
     except ValueError as exc:
         return _error_response(str(exc), 400)
+    except DetectorUnavailableError as exc:
+        current_app.logger.error("Deepfake model unavailable: %s", exc)
+        return _error_response(str(exc), 503)
 
     record = db_manager.add_detection_record(
         user_id=_current_user_id(),
@@ -476,7 +485,7 @@ def detect_image():
 
 
 # ---------------------------------------------------------------------------
-# History API / 历史记录接口
+# History and report APIs / 历史与报告接口
 # ---------------------------------------------------------------------------
 
 
@@ -512,6 +521,7 @@ def history_records():
                 "height": int(row["height"]),
                 "format": row["format"],
                 "time": row["created_at"],
+                "export_url": url_for("api.export_report", record_id=row["id"]),
             }
         )
 
@@ -524,6 +534,37 @@ def history_records():
             "records": records,
         },
         "查询成功",
+    )
+
+
+@api_bp.get("/export/<int:record_id>")
+@api_login_required
+def export_report(record_id: int):
+    """Generate and download the PDF report for one owned record.
+
+    校验记录归属后生成 A4 PDF，并以附件形式下载。
+    """
+    record = db_manager.get_detection_record(record_id, _current_user_id())
+    if record is None:
+        return _error_response("检测记录不存在", 404)
+
+    thumb_path = _resolve_storage_path(record["thumb_path"])
+    image_path = _resolve_storage_path(record["image_path"])
+    record["report_image"] = str(thumb_path if thumb_path.is_file() else image_path)
+    record["is_fake"] = record["result_label"] == "伪造"
+
+    try:
+        report_stream = generate_report(record)
+    except Exception:
+        current_app.logger.exception("PDF generation failed")
+        return _error_response("报告生成失败，请稍后重试", 500)
+
+    return send_file(
+        report_stream,
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"detection_report_{record_id}.pdf",
+        max_age=0,
     )
 
 
